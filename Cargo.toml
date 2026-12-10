@@ -11,7 +11,7 @@ rust-htslib = { version = "0.46.0", default-features = false } # Don't update it
 flate2 = "1.1.2"
 
 #lib_wfa2 = { path = "/home/guarracino/Dropbox/git/lib_wfa2"}
-lib_wfa2 = { git = "https://github.com/AndreaGuarracino/lib_wfa2"}
+lib_wfa2 = { git = "https://github.com/AndreaGuarracino/lib_wfa2", rev = "05aff6313dac58c5fe556591f4a1b1338670121d" }
 
 log = "0.4.27"
 env_logger = "0.11.8"
