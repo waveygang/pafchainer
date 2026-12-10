@@ -1,5 +1,5 @@
 use clap::Parser;
-use lib_wfa2::affine_wavefront::{AffineWavefronts, AlignmentStatus};
+use lib_wfa2::affine_wavefront::{AffineWavefronts, AlignmentStatus, MemoryMode};
 use libc;
 use log::{debug, info, warn};
 use rust_htslib::faidx::Reader as FastaReader;
@@ -139,8 +139,8 @@ fn align_sequences_wfa(
     );
 
     // Initialize WFA aligner with gap-affine penalties
-    let aligner = AffineWavefronts::with_penalties_affine2p(
-        0, mismatch, gap_open1, gap_ext1, gap_open2, gap_ext2,
+    let aligner = AffineWavefronts::with_penalties_affine2p_and_memory_mode(
+        0, mismatch, gap_open1, gap_ext1, gap_open2, gap_ext2, MemoryMode::High,
     );
 
     // Perform alignment (note that WFA expects target, query order)
