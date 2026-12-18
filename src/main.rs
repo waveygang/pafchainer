@@ -669,6 +669,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         write!(writer, "@PG\tID:pafchainer\tPN:pafchainer\tVN:0.1.0\n")?;
     }
 
+    // Open both FASTA files once here: a missing .fai is then built by one thread, not by every
+    // rayon task at once (the concurrent builds race and fetches then fail on a partial index)
+    SequenceDB::new(&args.query)?;
+    SequenceDB::new(&args.target)?;
+
     // Prepare shared writer
     let writer = Arc::new(Mutex::new(writer));
 
