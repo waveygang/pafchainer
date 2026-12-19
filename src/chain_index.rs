@@ -1,9 +1,9 @@
 use noodles::bgzf;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::hash::Hash;
 use std::error::Error;
 use std::fs::File;
+use std::hash::Hash;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -208,7 +208,16 @@ impl ChainIndex {
             line_str.clear();
             line_str.push_str(std::str::from_utf8(&line)?);
 
-            if let Ok(entry) = PafEntry::parse_from_line(&line_str) {
+            {
+                // A record without a valid ch:Z/cg:Z tag is an error, not a silent drop
+                let entry = PafEntry::parse_from_line(line_str.trim_end()).map_err(|e| {
+                    format!(
+                        "{}: PAF record {}: {}",
+                        paf_path.display(),
+                        line_str.split('\t').take(9).collect::<Vec<_>>().join(" "),
+                        e
+                    )
+                })?;
                 let chain_entry = ChainEntryInfo {
                     offset: virtual_offset.into(), // Store virtual offset (VirtualPosition)
                     length: bytes_read,
@@ -244,7 +253,15 @@ impl ChainIndex {
             let line = line_result?;
             let line_len = line.len() + 1; // +1 for newline
 
-            if let Ok(entry) = PafEntry::parse_from_line(&line) {
+            if !line.is_empty() {
+                let entry = PafEntry::parse_from_line(&line).map_err(|e| {
+                    format!(
+                        "{}: PAF record {}: {}",
+                        paf_path.display(),
+                        line.split('\t').take(9).collect::<Vec<_>>().join(" "),
+                        e
+                    )
+                })?;
                 let chain_entry = ChainEntryInfo {
                     offset,
                     length: line_len,
@@ -318,7 +335,8 @@ impl ChainIndex {
             reader.read_exact(&mut buffer)?;
 
             let line = std::str::from_utf8(&buffer[..buffer.len() - 1])?; // Remove newline
-            if let Ok(paf_entry) = PafEntry::parse_from_line(line) {
+            {
+                let paf_entry = PafEntry::parse_from_line(line)?;
                 // Verify chain key matches
                 let entry_key = ChainKey {
                     chain_id: paf_entry.chain_id,
@@ -358,7 +376,8 @@ impl ChainIndex {
             reader.read_exact(&mut buffer)?;
 
             let line = std::str::from_utf8(&buffer[..buffer.len() - 1])?; // Remove newline
-            if let Ok(paf_entry) = PafEntry::parse_from_line(line) {
+            {
+                let paf_entry = PafEntry::parse_from_line(line)?;
                 // Verify chain key matches
                 let entry_key = ChainKey {
                     chain_id: paf_entry.chain_id,

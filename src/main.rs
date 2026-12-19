@@ -140,7 +140,13 @@ fn align_sequences_wfa(
 
     // Initialize WFA aligner with gap-affine penalties
     let aligner = AffineWavefronts::with_penalties_affine2p_and_memory_mode(
-        0, mismatch, gap_open1, gap_ext1, gap_open2, gap_ext2, MemoryMode::High,
+        0,
+        mismatch,
+        gap_open1,
+        gap_ext1,
+        gap_open2,
+        gap_ext2,
+        MemoryMode::High,
     );
 
     // Perform alignment (note that WFA expects target, query order)
@@ -437,9 +443,28 @@ fn process_chain(
             query_gap_start, query_gap_end, target_gap_start, target_gap_end
         );
 
-        // Calculate gap sizes
-        let query_gap = query_gap_end - query_gap_start;
-        let target_gap = target_gap_end - target_gap_start;
+        // Calculate gap sizes; a negative gap means the pieces are not colinear (contained or out of order)
+        let (query_gap, target_gap) = match (
+            query_gap_end.checked_sub(query_gap_start),
+            target_gap_end.checked_sub(target_gap_start),
+        ) {
+            (Some(q), Some(t))
+                if next.query_end > merged_entry.query_end
+                    && if merged_entry.strand == '-' {
+                        next.target_start < merged_entry.target_start
+                    } else {
+                        next.target_end > merged_entry.target_end
+                    } =>
+            {
+                (q, t)
+            }
+            _ => return Err(format!(
+                "chain {} {} {} {}: entries not colinear (merged query {}-{} target {}-{}, next query {}-{} target {}-{})",
+                merged_entry.chain_id, merged_entry.query_name, merged_entry.target_name, merged_entry.strand,
+                merged_entry.query_start, merged_entry.query_end, merged_entry.target_start, merged_entry.target_end,
+                next.query_start, next.query_end, next.target_start, next.target_end
+            ).into()),
+        };
         debug!(
             "\tAfter erosion - Query gap: {}, Target gap: {}",
             query_gap, target_gap
@@ -541,8 +566,8 @@ fn process_chain(
                     .trim_end_matches('.')
                     .to_string(),
             ));
-        } else if tag == "md:f" {
-            // Drop it
+        } else if tag == "md:f" || tag == "dv:f" || tag == "df:i" {
+            // Drop them: they describe the first piece, not the merged alignment
         } else {
             new_tags.push((tag.clone(), value.clone()));
         }
@@ -596,7 +621,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Check for or build chain index
     let index_path = PathBuf::from(format!("{}.cidx", args.paf.to_string_lossy()));
-    let chain_index = if index_path.exists() {
+    // Reuse the index only if it is newer than the PAF (a rewritten PAF makes its offsets stale)
+    let chain_index = if index_path.exists()
+        && std::fs::metadata(&index_path)?.modified()?
+            >= std::fs::metadata(&args.paf)?.modified()?
+    {
         info!("Loading chain index from {}...", index_path.display());
         ChainIndex::load(&index_path)?
     } else {
@@ -639,6 +668,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Add program information
         write!(writer, "@PG\tID:pafchainer\tPN:pafchainer\tVN:0.1.0\n")?;
     }
+
+    // Open both FASTA files once here: a missing .fai is then built by one thread, not by every
+    // rayon task at once (the concurrent builds race and fetches then fail on a partial index)
+    SequenceDB::new(&args.query)?;
+    SequenceDB::new(&args.target)?;
 
     // Prepare shared writer
     let writer = Arc::new(Mutex::new(writer));
