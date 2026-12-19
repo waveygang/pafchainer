@@ -122,39 +122,15 @@ pub fn erode_cigar_end(
                     new_ops_reversed.push(CigarOp(op, count));
                 }
             }
+            // Inside the eroded part an indel is removed whole: kept, it would end up at the new boundary
+            // and describe other bases (the gap between the eroded ends is realigned anyway)
             'I' => {
-                // Insertion only advances query
-                if remaining_query_bp > 0 {
-                    let actual_erosion = std::cmp::min(count, remaining_query_bp);
-
-                    if actual_erosion < count {
-                        // Partial erosion
-                        new_ops_reversed.push(CigarOp(op, count - actual_erosion));
-                    }
-
-                    query_bases_removed += actual_erosion;
-                    remaining_query_bp = remaining_query_bp.saturating_sub(actual_erosion);
-                } else {
-                    // No more query erosion needed
-                    new_ops_reversed.push(CigarOp(op, count));
-                }
+                query_bases_removed += count;
+                remaining_query_bp = remaining_query_bp.saturating_sub(count);
             }
             'D' => {
-                // Deletion only advances target
-                if remaining_target_bp > 0 {
-                    let actual_erosion = std::cmp::min(count, remaining_target_bp);
-
-                    if actual_erosion < count {
-                        // Partial erosion
-                        new_ops_reversed.push(CigarOp(op, count - actual_erosion));
-                    }
-
-                    target_bases_removed += actual_erosion;
-                    remaining_target_bp = remaining_target_bp.saturating_sub(actual_erosion);
-                } else {
-                    // No more target erosion needed
-                    new_ops_reversed.push(CigarOp(op, count));
-                }
+                target_bases_removed += count;
+                remaining_target_bp = remaining_target_bp.saturating_sub(count);
             }
             _ => new_ops_reversed.push(CigarOp(op, count)), // Keep other operations
         }
@@ -219,39 +195,15 @@ pub fn erode_cigar_start(
                     new_ops.push(CigarOp(op, count));
                 }
             }
+            // Inside the eroded part an indel is removed whole: kept, it would end up at the new boundary
+            // and describe other bases (the gap between the eroded ends is realigned anyway)
             'I' => {
-                // Insertion only advances query
-                if remaining_query_bp > 0 {
-                    let actual_erosion = std::cmp::min(count, remaining_query_bp);
-
-                    if actual_erosion < count {
-                        // Partial erosion
-                        new_ops.push(CigarOp(op, count - actual_erosion));
-                    }
-
-                    query_bases_removed += actual_erosion;
-                    remaining_query_bp = remaining_query_bp.saturating_sub(actual_erosion);
-                } else {
-                    // No more query erosion needed
-                    new_ops.push(CigarOp(op, count));
-                }
+                query_bases_removed += count;
+                remaining_query_bp = remaining_query_bp.saturating_sub(count);
             }
             'D' => {
-                // Deletion only advances target
-                if remaining_target_bp > 0 {
-                    let actual_erosion = std::cmp::min(count, remaining_target_bp);
-
-                    if actual_erosion < count {
-                        // Partial erosion
-                        new_ops.push(CigarOp(op, count - actual_erosion));
-                    }
-
-                    target_bases_removed += actual_erosion;
-                    remaining_target_bp = remaining_target_bp.saturating_sub(actual_erosion);
-                } else {
-                    // No more target erosion needed
-                    new_ops.push(CigarOp(op, count));
-                }
+                target_bases_removed += count;
+                remaining_target_bp = remaining_target_bp.saturating_sub(count);
             }
             _ => new_ops.push(CigarOp(op, count)), // Keep other operations
         }
@@ -333,4 +285,17 @@ pub fn calculate_cigar_stats(
         deleted_bp,
         block_len,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn erode_end_removes_indel_inside_eroded_part() {
+        let ops = [CigarOp('=', 50), CigarOp('I', 5), CigarOp('=', 10)];
+        let (kept, q, t) = erode_cigar_end(&ops, 10, 50).unwrap();
+        assert_eq!(ops_to_cigar(&kept), "10=");
+        assert_eq!((q, t), (55, 50));
+    }
 }

@@ -40,10 +40,10 @@ pafchainer --paf input.paf --query query.fa --target target.fa [OPTIONS]
 
 ### Optional Arguments:
 
-- `--erosion-size, -e`: Size of boundary erosion in base pairs (default: 100)
+- `--erosion-size, -e`: Size of boundary erosion in base pairs (default: 200)
 - `--output, -o`: Output file (default: stdout)
 - `--sam`: Output in SAM format instead of PAF
-- `--threads, -t`: Number of threads to use (default: 4)
+- `--threads`: Number of threads to use (default: 4)
 - `--verbose, -v`: Verbosity level (0=error, 1=info, 2=debug)
 
 ## Examples
